@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { motion } from 'motion/react'
 import { X, TrendingUp, TrendingDown, Trash2, ShieldCheck } from 'lucide-react'
 import { CARD_THEME } from './AtmCard'
-import { fmtFull, fmtTanggalShort } from '../../lib/utils'
+import { fmtFull, fmtTanggalShort, isAfterBaseline } from '../../lib/utils'
 import { deleteCashRecord } from '../../lib/data'
 import { supabase } from '../../lib/supabase'
 import { authenticateWithBiometric, isBiometricSupported, isBiometricRegistered } from '../../lib/biometric'
@@ -21,10 +21,6 @@ export default function RiwayatDrawer({ account, userName, expenses, income, cas
   const [deletingId, setDeletingId] = useState(null)
   const [deleteError, setDeleteError] = useState('')
 
-  const baselineDate = account.balance_set_at ? (() => {
-    const d = new Date(account.balance_set_at); d.setHours(0,0,0,0); return d
-  })() : null
-
   const inPeriod = (tanggal) => {
     if (periodIdx === '' || periodIdx === null) return true
     const idx = parseInt(periodIdx); if (isNaN(idx)) return true
@@ -33,25 +29,22 @@ export default function RiwayatDrawer({ account, userName, expenses, income, cas
     return d >= p.start && d <= p.end
   }
 
-  const afterBaseline = (tanggal) => {
-    if (!baselineDate) return false
-    return new Date(tanggal + 'T00:00:00') >= baselineDate
-  }
+  const afterBaseline = (r) => isAfterBaseline(r, account.balance_set_at)
 
   const rows = []
 
   income.forEach(r => {
-    if (r.bank === account.name && r.user_id === account.user_id && afterBaseline(r.tanggal) && inPeriod(r.tanggal))
+    if (r.bank === account.name && r.user_id === account.user_id && afterBaseline(r) && inPeriod(r.tanggal))
       rows.push({ id: r.id, rawId: r.id, source: 'income', tanggal: r.tanggal, label: r.sumber || 'Pemasukan', sub: r.kategori || '', amount: r.jumlah, type: 'in', deletable: false })
   })
 
   expenses.forEach(r => {
-    if (r.bank === account.name && r.user_id === account.user_id && afterBaseline(r.tanggal) && inPeriod(r.tanggal))
+    if (r.bank === account.name && r.user_id === account.user_id && afterBaseline(r) && inPeriod(r.tanggal))
       rows.push({ id: r.id, rawId: r.id, source: 'expense', tanggal: r.tanggal, label: r.toko || 'Pengeluaran', sub: r.kategori || '', amount: r.nilai, type: 'out', deletable: false })
   })
 
   cashRecords.forEach(r => {
-    if (!afterBaseline(r.tanggal) || !inPeriod(r.tanggal)) return
+    if (!afterBaseline(r) || !inPeriod(r.tanggal)) return
 
     // Keluar dari bank sumber (misal BCA → Cash): tampil sebagai OUT di akun BCA
     if (r.bank === account.name && r.user_id === account.user_id && r.bank !== 'Cash')
@@ -63,7 +56,7 @@ export default function RiwayatDrawer({ account, userName, expenses, income, cas
   })
 
   transfers.forEach(r => {
-    if (!afterBaseline(r.tanggal) || !inPeriod(r.tanggal)) return
+    if (!afterBaseline(r) || !inPeriod(r.tanggal)) return
     if (r.from_user === account.user_id && r.from_bank === account.name)
       rows.push({ id: r.id + '_out', rawId: r.id, source: 'transfer', tanggal: r.tanggal, label: `Transfer ke ${r.from_user === r.to_user ? r.to_bank : getUserName(r.to_user)}`, sub: r.catatan || '', amount: r.jumlah, type: 'out', deletable: false })
     if (r.to_user === account.user_id && r.to_bank === account.name)
