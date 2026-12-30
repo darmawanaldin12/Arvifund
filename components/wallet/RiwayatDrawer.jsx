@@ -1,10 +1,10 @@
 'use client'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { motion } from 'motion/react'
 import { X, TrendingUp, TrendingDown, Trash2, ShieldCheck } from 'lucide-react'
 import { CARD_THEME } from './AtmCard'
 import { fmtFull, fmtTanggalShort, isAfterBaseline } from '../../lib/utils'
-import { deleteCashRecord } from '../../lib/data'
+import { deleteCashRecord, getBalanceChanges } from '../../lib/data'
 import { supabase } from '../../lib/supabase'
 import { authenticateWithBiometric, isBiometricSupported, isBiometricRegistered } from '../../lib/biometric'
 
@@ -20,6 +20,14 @@ export default function RiwayatDrawer({ account, userName, expenses, income, cas
   const theme = CARD_THEME[account.name] || CARD_THEME.default
   const [deletingId, setDeletingId] = useState(null)
   const [deleteError, setDeleteError] = useState('')
+  const [changes, setChanges] = useState([])
+  const [changesError, setChangesError] = useState('')
+
+  useEffect(() => {
+    getBalanceChanges(account.id)
+      .then(setChanges)
+      .catch(e => setChangesError('Riwayat ubah saldo gagal dimuat: ' + e.message))
+  }, [account.id])
 
   const inPeriod = (tanggal) => {
     if (periodIdx === '' || periodIdx === null) return true
@@ -156,6 +164,32 @@ export default function RiwayatDrawer({ account, userName, expenses, income, cas
               )}
             </div>
           ))}
+
+          {changesError && <div style={{ marginTop: 16, fontSize: 12, color: 'var(--red)' }}>{changesError}</div>}
+          {changes.length > 0 && (
+            <div style={{ marginTop: 18 }}>
+              <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text1)', marginBottom: 4 }}>Riwayat ubah saldo</div>
+              {changes.map(c => {
+                const selisih = c.old_balance === null ? null : Number(c.new_balance) - Number(c.old_balance)
+                return (
+                  <div key={c.id} style={{ padding: '10px 0', borderBottom: '1px solid var(--border)' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 13, fontWeight: 700, color: 'var(--text1)' }}>
+                      <span>{c.old_balance === null ? 'Saldo awal' : fmtFull(Number(c.old_balance))} → {fmtFull(Number(c.new_balance))}</span>
+                      {selisih !== null && (
+                        <span style={{ color: selisih < 0 ? 'var(--red)' : 'var(--green)', flexShrink: 0 }}>
+                          {selisih < 0 ? '-' : '+'}{fmtFull(Math.abs(selisih))}
+                        </span>
+                      )}
+                    </div>
+                    <div style={{ fontSize: 12, color: 'var(--text2)', marginTop: 2, overflowWrap: 'anywhere' }}>{c.reason}</div>
+                    <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 2 }}>
+                      {new Date(c.created_at).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', dateStyle: 'medium', timeStyle: 'short' })} · {getUserName(c.changed_by)}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          )}
         </div>
       </motion.div>
     </motion.div>
