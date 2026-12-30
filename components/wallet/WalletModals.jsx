@@ -5,14 +5,17 @@ import { fmtFull } from '../../lib/utils'
 
 export function SetSaldoModal({ account, userName, onClose, onSaved }) {
   const [nilai, setNilai] = useState('')
+  const [alasan, setAlasan] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError]   = useState('')
 
   async function handleSave() {
     const angka = parseFloat(nilai)
     if (isNaN(angka) || angka < 0) return setError('Masukkan nominal yang valid')
+    if (alasan.trim().length < 3) return setError('Alasan wajib diisi')
+    setError('')
     setSaving(true)
-    try { await onSaved(account.account_id, angka); onClose() }
+    try { await onSaved(account.account_id, angka, account.saldo, alasan.trim()); onClose() }
     catch (e) { setError('Gagal simpan: ' + e.message) }
     finally { setSaving(false) }
   }
@@ -29,7 +32,8 @@ export function SetSaldoModal({ account, userName, onClose, onSaved }) {
           <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text3)', padding: 4 }}><X size={20} /></button>
         </div>
         <div style={{ padding: '12px 14px', marginBottom: 16, background: 'rgba(56,189,248,0.07)', border: '1px solid rgba(56,189,248,0.2)', borderRadius: 10, fontSize: 12, color: 'var(--text2)', lineHeight: 1.6 }}>
-          Masukkan saldo <strong>{account.name}</strong> sesuai m-banking sekarang. Transaksi ke depan dihitung dari angka ini.
+          Masukkan saldo <strong>{account.name}</strong> yang sebenarnya sekarang. Transaksi ke depan dihitung dari angka ini.
+          {account.saldo !== null && <div>Saldo di aplikasi: <strong>{fmtFull(account.saldo)}</strong></div>}
         </div>
         <div className="form-group">
           <label className="form-label">Saldo saat ini (Rp)</label>
@@ -39,6 +43,11 @@ export function SetSaldoModal({ account, userName, onClose, onSaved }) {
         {nilai && !isNaN(parseFloat(nilai)) && (
           <div style={{ marginBottom: 12, fontSize: 15, fontWeight: 700, color: 'var(--accent)', textAlign: 'center' }}>{fmtFull(parseFloat(nilai))}</div>
         )}
+        <div className="form-group">
+          <label className="form-label">Alasan (wajib)</label>
+          <input className="form-input" type="text" maxLength={200} placeholder="Contoh: sesuaikan dengan uang di dompet"
+            value={alasan} onChange={e => setAlasan(e.target.value)} />
+        </div>
         {error && <div style={{ padding: '10px 12px', marginBottom: 12, background: 'var(--red-bg)', borderRadius: 8, color: 'var(--red)', fontSize: 13 }}>{error}</div>}
         <button onClick={handleSave} disabled={saving} className="btn btn-primary btn-full"
           style={{ height: 48, fontSize: 15, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
