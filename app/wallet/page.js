@@ -127,7 +127,7 @@ export default function WalletPage() {
   function openSetSaldo(acc) {
     setPickerOpen(false)
     setSetSaldoUser(activeUserId)
-    setSetSaldoTarget({ account_id: acc.id, name: acc.name })
+    setSetSaldoTarget({ account_id: acc.id, name: acc.name, saldo: acc.needsSetup ? null : acc.saldo })
   }
 
   function openHistory(acc) {
@@ -135,8 +135,8 @@ export default function WalletPage() {
     setHistoryAcc({ ...acc, userName: activeUser?.username })
   }
 
-  async function handleSaveSetSaldo(accountId, nilai) {
-    await setAccountBalance(accountId, nilai, user?.id); await loadData()
+  async function handleSaveSetSaldo(accountId, nilai, saldoLama, alasan) {
+    await setAccountBalance(accountId, nilai, saldoLama, alasan); await loadData()
   }
 
   async function handleDeleteTransfer(id) {
