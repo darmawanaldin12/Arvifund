@@ -2,7 +2,7 @@
 import { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { supabase, getUser } from '../lib/supabase'
 import { getAllDashboardData, getProfile } from '../lib/data'
-import { buildSummary, buildPeriods, getCurrentPeriodIndex, filterByPeriod } from '../lib/utils'
+import { buildSummary, buildPeriods, getCurrentPeriodIndex, filterByPeriod, isAfterBaseline } from '../lib/utils'
 import { saveReturnTo } from '../lib/returnTo'
 
 const DataContext = createContext(null)
@@ -26,23 +26,18 @@ export function buildBankBalances(expenses, income, cashRecords, transfers, acco
     }
   })
 
-  const onOrAfterBaseline = (tanggal, userId, bankName) => {
-    const baseline = result[userId]?.[bankName]?.balance_set_at
-    if (!baseline) return false
-    const baselineDate = new Date(baseline)
-    baselineDate.setHours(0, 0, 0, 0)
-    return new Date(tanggal + 'T00:00:00') >= baselineDate
-  }
+  const counts = (row, userId, bankName) =>
+    isAfterBaseline(row, result[userId]?.[bankName]?.balance_set_at)
 
   income.forEach(r => {
-    if (r.user_id && r.bank && onOrAfterBaseline(r.tanggal, r.user_id, r.bank)) {
+    if (r.user_id && r.bank && counts(r, r.user_id, r.bank)) {
       ensure(r.user_id, r.bank)
       result[r.user_id][r.bank].saldo += Number(r.jumlah) || 0
     }
   })
 
   expenses.forEach(r => {
-    if (r.user_id && r.bank && onOrAfterBaseline(r.tanggal, r.user_id, r.bank)) {
+    if (r.user_id && r.bank && counts(r, r.user_id, r.bank)) {
       ensure(r.user_id, r.bank)
       result[r.user_id][r.bank].saldo -= Number(r.nilai) || 0
     }
@@ -51,22 +46,22 @@ export function buildBankBalances(expenses, income, cashRecords, transfers, acco
   cashRecords.forEach(r => {
     if (!r.user_id || !r.bank) return
     const jumlah = Number(r.nilai) || 0
-    if (onOrAfterBaseline(r.tanggal, r.user_id, r.bank)) {
+    if (counts(r, r.user_id, r.bank)) {
       ensure(r.user_id, r.bank)
       result[r.user_id][r.bank].saldo -= jumlah
     }
-    if (onOrAfterBaseline(r.tanggal, r.user_id, 'Cash')) {
+    if (counts(r, r.user_id, 'Cash')) {
       ensure(r.user_id, 'Cash')
       result[r.user_id]['Cash'].saldo += jumlah
     }
   })
 
   transfers.forEach(r => {
-    if (r.from_user && r.from_bank && onOrAfterBaseline(r.tanggal, r.from_user, r.from_bank)) {
+    if (r.from_user && r.from_bank && counts(r, r.from_user, r.from_bank)) {
       ensure(r.from_user, r.from_bank)
       result[r.from_user][r.from_bank].saldo -= Number(r.jumlah) || 0
     }
-    if (r.to_user && r.to_bank && onOrAfterBaseline(r.tanggal, r.to_user, r.to_bank)) {
+    if (r.to_user && r.to_bank && counts(r, r.to_user, r.to_bank)) {
       ensure(r.to_user, r.to_bank)
       result[r.to_user][r.to_bank].saldo += Number(r.jumlah) || 0
     }
